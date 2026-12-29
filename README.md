@@ -1,3 +1,42 @@
-# exif-studio
+# EXIF Studio
 
-Application web pour consulter et modifier les métadonnées EXIF des photos JPEG sans réencoder l’image.
+Application web React/TypeScript pour consulter et modifier les métadonnées EXIF des photos JPEG sans réencoder l’image.
+
+## Fonctionnalités
+
+- Lecture des balises EXIF standard dans les groupes Image, Appareil photo, GPS, Interopérabilité et Vignette.
+- Édition typée des textes, nombres, fractions, coordonnées GPS et valeurs binaires.
+- Ajout de nouvelles balises standard aux photos qui n’en contiennent pas.
+- Recherche et filtrage par groupe.
+- Téléchargement d’un nouveau JPEG avec les EXIF réinsertés dans le fichier.
+- Traitement entièrement local dans le navigateur : aucune photo n’est envoyée à un serveur.
+
+## Préservation de l’image
+
+L’application utilise `piexifjs`, qui manipule les segments du JPEG au lieu de décoder et de réencoder les pixels. Seuls les segments EXIF sont remplacés ; les autres segments et les données image restent inchangés.
+
+Les tests vérifient cette propriété en comparant le JPEG avant et après suppression des segments EXIF. Ils vérifient également la conservation des balises binaires et GPS non modifiées.
+
+## Utilisation
+
+1. Lancez l’application avec `npm run dev`.
+2. Sélectionnez ou déposez une photo `.jpg` ou `.jpeg`.
+3. Modifiez les valeurs souhaitées et ajoutez des champs si nécessaire.
+4. Cliquez sur **Enregistrer le JPEG** pour télécharger la photo avec les EXIF mis à jour.
+
+Le fichier téléchargé peut remplacer la photo d’origine si vous souhaitez mettre à jour son fichier.
+
+## Limites
+
+- L’édition est disponible pour les fichiers JPEG.
+- Les balises EXIF standard reconnues par `piexifjs` sont prises en charge. Les balises propriétaires ou non standard peuvent ne pas être préservées.
+- Les formats PNG, WebP, HEIC et TIFF ne sont pas modifiables par cette application.
+
+## Développement
+
+```bash
+npm install
+npm run dev
+npm test
+npm run build
+```
