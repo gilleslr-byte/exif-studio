@@ -1,0 +1,16 @@
+appId: com.exifstudio.app
+productName: EXIF Studio
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+win:
+  signAndEditExecutable: false
+  target:
+    - target: portable
+      arch:
+        - x64
+portable:
+  artifactName: ${productName}-Windows-${version}.${ext}
