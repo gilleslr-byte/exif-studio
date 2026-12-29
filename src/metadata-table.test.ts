@@ -4,6 +4,7 @@ import { createEmptyExif, entriesFromExif } from './exif';
 import { FRENCH_TAG_NAMES, translateTagName } from './exif-translations';
 import {
   EMPTY_COLUMN_FILTERS,
+  matchesColumnFilter,
   selectEntries,
 } from './metadata-table';
 
@@ -92,5 +93,37 @@ describe('filtres et tris des colonnes', () => {
     });
     expect(byType.some((entry) => entry.id === piexif.ImageIFD.Make)).toBe(true);
     expect(byType.some((entry) => entry.id === piexif.ImageIFD.Orientation)).toBe(false);
+  });
+
+  it('ignore les valeurs suggérées des champs absents dans les filtres', () => {
+    const selected = selectEntries(createEntries(), {
+      query: '',
+      group: '0th',
+      filters: { ...EMPTY_COLUMN_FILTERS, value: '1/1' },
+      sort: null,
+    });
+    expect(selected.some((entry) => entry.id === piexif.ImageIFD.XResolution)).toBe(false);
+  });
+
+  it('prend en charge les comparaisons dans les filtres', () => {
+    expect(matchesColumnFilter('300', '> 100')).toBe(true);
+    expect(matchesColumnFilter('72', '< 100')).toBe(true);
+    expect(matchesColumnFilter('300', '>= 300')).toBe(true);
+    expect(matchesColumnFilter('72', '<= 72')).toBe(true);
+    expect(matchesColumnFilter('1/2', '= 0.5')).toBe(true);
+    expect(matchesColumnFilter('300', '!= 300')).toBe(false);
+    expect(matchesColumnFilter('Canon', '= canon')).toBe(true);
+
+    const exif = createEmptyExif();
+    exif['0th'][String(piexif.ImageIFD.XResolution)] = [300, 1];
+    exif['0th'][String(piexif.ImageIFD.YResolution)] = [72, 1];
+    const selected = selectEntries(entriesFromExif(exif), {
+      query: '',
+      group: '0th',
+      filters: { ...EMPTY_COLUMN_FILTERS, value: '> 100' },
+      sort: null,
+    });
+    expect(selected.some((entry) => entry.id === piexif.ImageIFD.XResolution)).toBe(true);
+    expect(selected.some((entry) => entry.id === piexif.ImageIFD.YResolution)).toBe(false);
   });
 });

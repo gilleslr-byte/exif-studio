@@ -81,7 +81,7 @@ function ColumnHeader({
       <input
         value={filter}
         onChange={(event) => onFilterChange(sortKey, event.target.value)}
-        placeholder="Filtrer…"
+        placeholder={sortKey === 'value' ? 'Ex. > 100' : 'Filtrer…'}
         aria-label={`Filtrer par ${label}`}
       />
     </div>
@@ -158,6 +158,7 @@ function MetadataTable({
           {entries.map((entry) => {
             const modified = isEntryModified(entry);
             const state = getEntryState(entry);
+            const showSuggestion = entry.isNew && !modified;
             return (
               <tr key={entry.key} className={modified ? 'modified-row' : undefined}>
                 <td>
@@ -178,11 +179,12 @@ function MetadataTable({
                     <input
                       aria-label={entry.name}
                       className={entry.type === 'Undefined' ? 'mono' : undefined}
-                      value={entry.text}
+                      value={showSuggestion ? '' : entry.text}
+                      placeholder={showSuggestion ? entry.text : undefined}
                       onChange={(event) => onChange(entry.key, event.target.value)}
                       spellCheck={false}
                     />
-                    {entry.isNew && !modified && (
+                    {showSuggestion && (
                       <button
                         type="button"
                         className="button secondary small-button"
