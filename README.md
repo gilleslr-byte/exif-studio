@@ -1,6 +1,6 @@
 # EXIF Studio
 
-Application web React/TypeScript pour consulter et modifier les métadonnées EXIF des photos JPEG sans réencoder l’image.
+Application web et de bureau React/TypeScript/Electron pour consulter et modifier les métadonnées EXIF des photos JPEG sans réencoder l’image.
 
 ## Fonctionnalités
 
@@ -26,6 +26,18 @@ Les tests vérifient cette propriété en comparant le JPEG avant et après supp
 4. Cliquez sur **Enregistrer le JPEG** pour télécharger la photo avec les EXIF mis à jour.
 
 Le fichier téléchargé peut remplacer la photo d’origine si vous souhaitez mettre à jour son fichier.
+
+## Version Windows (EXE portable)
+
+Pour générer un exécutable Windows portable avec Electron Builder :
+
+```bash
+npm run build:win
+```
+
+Le fichier produit est `release/EXIF Studio-Windows-0.1.0.exe`. Il peut être lancé sans installation. Dans la version de bureau, **Enregistrer le JPEG** ouvre une boîte de dialogue pour choisir l’emplacement du fichier.
+
+L’exécutable n’est pas signé numériquement ; Windows SmartScreen peut donc demander une confirmation.
 
 ## Limites
 

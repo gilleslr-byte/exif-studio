@@ -309,7 +309,7 @@ export default function App() {
     setColumnFilters((current) => ({ ...current, [key]: value }));
   }
 
-  function saveJpeg() {
+  async function saveJpeg() {
     if (!originalBytes || !originalExif) {
       return;
     }
@@ -318,13 +318,27 @@ export default function App() {
     try {
       const updatedExif = buildUpdatedExif(originalExif, entries);
       const output = writeExif(originalBytes, updatedExif);
+      const outputName = outputFileName(fileName);
+      if (window.electronAPI) {
+        const result = await window.electronAPI.saveJpeg(outputName, output);
+        if (!result.saved) {
+          setSuccess('Enregistrement annulé.');
+          return;
+        }
+        setOriginalBytes(output);
+        setOriginalExif(updatedExif);
+        setEntries(entriesFromExif(updatedExif));
+        setSuccess(`JPEG enregistré : ${result.filePath ?? outputName}`);
+        return;
+      }
+
       const blob = new Blob([output.slice().buffer as ArrayBuffer], {
         type: 'image/jpeg',
       });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = outputFileName(fileName);
+      anchor.download = outputName;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -444,7 +458,7 @@ export default function App() {
                   </button>
                   <button
                     className="button primary"
-                    onClick={saveJpeg}
+                    onClick={() => void saveJpeg()}
                     disabled={modifiedCount === 0}
                   >
                     {modifiedCount > 0
