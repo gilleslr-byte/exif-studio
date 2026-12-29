@@ -6,6 +6,7 @@ Application web React/TypeScript pour consulter et modifier les métadonnées EX
 
 - Affichage de toutes les balises EXIF standard reconnues dans les groupes Image, Appareil photo, GPS, Interopérabilité et Vignette.
 - Champs absents clairement marqués, avec ajout individuel sans écrire les autres balises dans le JPEG.
+- Noms des balises en français, tri par clic sur les colonnes et filtres par champ, type, état et valeur.
 - Édition typée des textes, nombres, fractions, coordonnées GPS et valeurs binaires.
 - Recherche et filtrage par groupe.
 - Téléchargement d’un nouveau JPEG avec les EXIF réinsertés dans le fichier.

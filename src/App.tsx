@@ -12,6 +12,15 @@ import {
   type ExifGroup,
   type ExifObject,
 } from './exif';
+import {
+  EMPTY_COLUMN_FILTERS,
+  getEntryState,
+  getEntryStateLabel,
+  selectEntries,
+  type ColumnFilters,
+  type SortKey,
+  type SortState,
+} from './metadata-table';
 
 type GroupFilter = 'all' | ExifGroup;
 
@@ -38,25 +47,117 @@ function outputFileName(fileName: string): string {
   return `${base}-exif${match[2]}`;
 }
 
-interface MetadataTableProps {
-  entries: ExifEntry[];
-  onChange: (key: string, text: string) => void;
-  onRequestAdd: (key: string) => void;
+interface ColumnHeaderProps {
+  label: string;
+  sortKey: SortKey;
+  sort: SortState | null;
+  filter: string;
+  onSort: (key: SortKey) => void;
+  onFilterChange: (key: SortKey, value: string) => void;
 }
 
-function MetadataTable({ entries, onChange, onRequestAdd }: MetadataTableProps) {
+function ColumnHeader({
+  label,
+  sortKey,
+  sort,
+  filter,
+  onSort,
+  onFilterChange,
+}: ColumnHeaderProps) {
+  const direction = sort?.key === sortKey ? sort.direction : null;
+  return (
+    <div className="column-header">
+      <button
+        type="button"
+        className="sort-button"
+        onClick={() => onSort(sortKey)}
+        aria-label={`Trier par ${label}`}
+      >
+        {label}
+        <span aria-hidden="true">
+          {direction === 'asc' ? '↑' : direction === 'desc' ? '↓' : '↕'}
+        </span>
+      </button>
+      <input
+        value={filter}
+        onChange={(event) => onFilterChange(sortKey, event.target.value)}
+        placeholder="Filtrer…"
+        aria-label={`Filtrer par ${label}`}
+      />
+    </div>
+  );
+}
+
+interface MetadataTableProps {
+  entries: ExifEntry[];
+  sort: SortState | null;
+  filters: ColumnFilters;
+  onChange: (key: string, text: string) => void;
+  onRequestAdd: (key: string) => void;
+  onSort: (key: SortKey) => void;
+  onFilterChange: (key: SortKey, value: string) => void;
+}
+
+function MetadataTable({
+  entries,
+  sort,
+  filters,
+  onChange,
+  onRequestAdd,
+  onSort,
+  onFilterChange,
+}: MetadataTableProps) {
   return (
     <div className="table-wrapper">
       <table>
         <thead>
           <tr>
-            <th>Champ</th>
-            <th>Valeur</th>
+            <th scope="col">
+              <ColumnHeader
+                label="Champ"
+                sortKey="name"
+                sort={sort}
+                filter={filters.name}
+                onSort={onSort}
+                onFilterChange={onFilterChange}
+              />
+            </th>
+            <th scope="col">
+              <ColumnHeader
+                label="Type"
+                sortKey="type"
+                sort={sort}
+                filter={filters.type}
+                onSort={onSort}
+                onFilterChange={onFilterChange}
+              />
+            </th>
+            <th scope="col">
+              <ColumnHeader
+                label="État"
+                sortKey="state"
+                sort={sort}
+                filter={filters.state}
+                onSort={onSort}
+                onFilterChange={onFilterChange}
+              />
+            </th>
+            <th scope="col">
+              <ColumnHeader
+                label="Valeur"
+                sortKey="value"
+                sort={sort}
+                filter={filters.value}
+                onSort={onSort}
+                onFilterChange={onFilterChange}
+              />
+            </th>
           </tr>
         </thead>
         <tbody>
           {entries.map((entry) => {
             const modified = isEntryModified(entry);
+            const state = getEntryState(entry);
             return (
               <tr key={entry.key} className={modified ? 'modified-row' : undefined}>
                 <td>
@@ -64,14 +165,13 @@ function MetadataTable({ entries, onChange, onRequestAdd }: MetadataTableProps) 
                     {entry.name}
                     {modified && <span className="modified-dot" title="Champ modifié" />}
                   </div>
-                  <div className="tag-meta">
-                    ID {entry.id} · {entry.type}
-                    {entry.isNew
-                      ? modified
-                        ? ' · sera ajouté'
-                        : ' · absent du fichier'
-                      : ''}
-                  </div>
+                  <div className="tag-meta">ID {entry.id}</div>
+                </td>
+                <td>
+                  <span className="type-badge">{entry.type}</span>
+                </td>
+                <td>
+                  <span className={`state-badge ${state}`}>{getEntryStateLabel(state)}</span>
                 </td>
                 <td>
                   <div className="value-editor">
@@ -111,6 +211,8 @@ export default function App() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all');
+  const [sort, setSort] = useState<SortState | null>(null);
+  const [columnFilters, setColumnFilters] = useState<ColumnFilters>(EMPTY_COLUMN_FILTERS);
   const [isReading, setIsReading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -118,21 +220,16 @@ export default function App() {
   const modifiedCount = countModifiedEntries(entries);
   const presentCount = entries.filter((entry) => !entry.isNew).length;
 
-  const filteredEntries = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase('fr');
-    return entries.filter((entry) => {
-      if (groupFilter !== 'all' && entry.group !== groupFilter) {
-        return false;
-      }
-      if (!query) {
-        return true;
-      }
-      return [entry.name, entry.text, String(entry.id), GROUP_LABELS[entry.group]]
-        .join(' ')
-        .toLocaleLowerCase('fr')
-        .includes(query);
-    });
-  }, [entries, groupFilter, search]);
+  const filteredEntries = useMemo(
+    () =>
+      selectEntries(entries, {
+        query: search,
+        group: groupFilter,
+        filters: columnFilters,
+        sort,
+      }),
+    [entries, groupFilter, search, columnFilters, sort],
+  );
 
   const sections = useMemo(
     () =>
@@ -163,6 +260,8 @@ export default function App() {
       setPreviewUrl(URL.createObjectURL(file));
       setSearch('');
       setGroupFilter('all');
+      setSort(null);
+      setColumnFilters(EMPTY_COLUMN_FILTERS);
     } catch (cause) {
       setError(`Impossible de lire ce JPEG : ${errorMessage(cause)}`);
     } finally {
@@ -193,6 +292,19 @@ export default function App() {
     }
     setError('');
     setSuccess('');
+  }
+
+  function toggleSort(key: SortKey) {
+    setSort((current) => {
+      if (current?.key !== key) {
+        return { key, direction: 'asc' };
+      }
+      return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' };
+    });
+  }
+
+  function updateColumnFilter(key: SortKey, value: string) {
+    setColumnFilters((current) => ({ ...current, [key]: value }));
   }
 
   function saveJpeg() {
@@ -391,8 +503,12 @@ export default function App() {
                 </div>
                 <MetadataTable
                   entries={section.entries}
+                  sort={sort}
+                  filters={columnFilters}
                   onChange={updateEntry}
                   onRequestAdd={requestAddEntry}
+                  onSort={toggleSort}
+                  onFilterChange={updateColumnFilter}
                 />
               </section>
             ))}

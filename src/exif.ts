@@ -3,6 +3,7 @@ import piexif, {
   type ExifObject,
   type ExifValue,
 } from 'piexifjs';
+import { translateTagName } from './exif-translations';
 
 export type { ExifGroup, ExifObject, ExifValue } from 'piexifjs';
 
@@ -59,14 +60,15 @@ export function getTagDefinition(group: ExifGroup, id: number) {
 }
 
 export function getTagName(group: ExifGroup, id: number): string {
-  return getTagDefinition(group, id)?.name ?? `Balise ${id}`;
+  const definition = getTagDefinition(group, id);
+  return definition ? translateTagName(definition.name) : `Balise ${id}`;
 }
 
 export function getTagChoices(group: ExifGroup): TagChoice[] {
   return Object.entries(piexif.TAGS[group])
     .map(([id, definition]) => ({
       id: Number(id),
-      name: definition.name,
+      name: translateTagName(definition.name),
       type: definition.type,
     }))
     .filter(
@@ -426,7 +428,7 @@ function createEntry(
     key: entryKey(group, id),
     group,
     id,
-    name: definition.name,
+    name: translateTagName(definition.name),
     type: definition.type,
     value,
     text,
@@ -445,7 +447,7 @@ function createMissingEntry(group: ExifGroup, id: number): ExifEntry {
     key: entryKey(group, id),
     group,
     id,
-    name: definition.name,
+    name: translateTagName(definition.name),
     type: definition.type,
     value: undefined,
     text,
