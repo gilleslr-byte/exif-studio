@@ -5,8 +5,8 @@ import {
   buildUpdatedExif,
   bytesToBinaryString,
   bytesToHex,
+  countModifiedEntries,
   createEmptyExif,
-  createNewEntry,
   entriesFromExif,
   formatExifValue,
   hexToBinaryString,
@@ -106,15 +106,44 @@ describe('conversion des valeurs EXIF', () => {
 });
 
 describe('réécriture du JPEG', () => {
+  it('affiche toutes les balises standard sans écrire les champs absents', () => {
+    const original = createJpegBytes();
+    const exif = readExif(original);
+    const entries = entriesFromExif(exif);
+
+    expect(entries.length).toBeGreaterThan(100);
+    expect(countModifiedEntries(entries)).toBe(0);
+    const unchanged = buildUpdatedExif(exif, entries);
+    expect(Object.keys(unchanged['0th'])).toHaveLength(0);
+    expect(Object.keys(unchanged.Exif)).toHaveLength(0);
+    expect(Object.keys(unchanged.GPS)).toHaveLength(0);
+
+    const makeEntry = entries.find(
+      (entry) => entry.group === '0th' && entry.id === piexif.ImageIFD.Make,
+    );
+    expect(makeEntry?.isNew).toBe(true);
+    const edited = entries.map((entry) =>
+      entry.key === makeEntry?.key ? { ...entry, text: 'EXIF Studio' } : entry,
+    );
+    expect(countModifiedEntries(edited)).toBe(1);
+    const updated = buildUpdatedExif(exif, edited);
+    expect(updated['0th'][String(piexif.ImageIFD.Make)]).toBe('EXIF Studio');
+    expect(Object.keys(updated.Exif)).toHaveLength(0);
+  });
+
   it('ajoute des EXIF sans modifier les données image', () => {
     const original = createJpegBytes();
     const exif = readExif(original);
-    const make = { ...createNewEntry('0th', piexif.ImageIFD.Make), text: 'EXIF Studio' };
-    const date = {
-      ...createNewEntry('Exif', piexif.ExifIFD.DateTimeOriginal),
-      text: '2024:01:02 03:04:05',
-    };
-    const updated = buildUpdatedExif(exif, [...entriesFromExif(exif), make, date]);
+    const entries = entriesFromExif(exif).map((entry) => {
+      if (entry.group === '0th' && entry.id === piexif.ImageIFD.Make) {
+        return { ...entry, text: 'EXIF Studio', originalText: undefined };
+      }
+      if (entry.group === 'Exif' && entry.id === piexif.ExifIFD.DateTimeOriginal) {
+        return { ...entry, text: '2024:01:02 03:04:05', originalText: undefined };
+      }
+      return entry;
+    });
+    const updated = buildUpdatedExif(exif, entries);
     const output = writeExif(original, updated);
 
     expect(piexif.remove(bytesToBinaryString(output))).toBe(

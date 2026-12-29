@@ -216,6 +216,12 @@ button:disabled {
   border: 1px solid #c8eed7;
 }
 
+.alert.info {
+  color: #34519a;
+  background: #eef4ff;
+  border: 1px solid #d4e2ff;
+}
+
 .file-card {
   display: flex;
   gap: 22px;
@@ -481,6 +487,22 @@ td:first-child {
   flex: 0 0 auto;
   background: #e5a100;
   border-radius: 50%;
+}
+
+.value-editor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.value-editor input {
+  flex: 1;
+}
+
+.small-button {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  white-space: nowrap;
 }
 
 td input {

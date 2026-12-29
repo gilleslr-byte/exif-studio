@@ -415,16 +415,13 @@ export function defaultTextForTag(
 function createEntry(
   group: ExifGroup,
   id: number,
-  value: ExifValue | undefined,
+  value: ExifValue,
 ): ExifEntry {
   const definition = getTagDefinition(group, id);
   if (!definition) {
     throw new Error(`La balise ${id} n’existe pas dans le groupe ${group}.`);
   }
-  const isNew = value === undefined;
-  const text = isNew
-    ? defaultTextForTag(group, id, definition.type)
-    : formatExifValue(value, definition.type, group, id);
+  const text = formatExifValue(value, definition.type, group, id);
   return {
     key: entryKey(group, id),
     group,
@@ -433,21 +430,48 @@ function createEntry(
     type: definition.type,
     value,
     text,
-    originalText: isNew ? undefined : text,
-    isNew,
+    originalText: text,
+    isNew: false,
+  };
+}
+
+function createMissingEntry(group: ExifGroup, id: number): ExifEntry {
+  const definition = getTagDefinition(group, id);
+  if (!definition) {
+    throw new Error(`La balise ${id} n’existe pas dans le groupe ${group}.`);
+  }
+  const text = defaultTextForTag(group, id, definition.type);
+  return {
+    key: entryKey(group, id),
+    group,
+    id,
+    name: definition.name,
+    type: definition.type,
+    value: undefined,
+    text,
+    originalText: text,
+    isNew: true,
   };
 }
 
 export function createNewEntry(group: ExifGroup, id: number): ExifEntry {
-  return createEntry(group, id, undefined);
+  return { ...createMissingEntry(group, id), originalText: undefined };
 }
 
 export function entriesFromExif(exif: ExifObject): ExifEntry[] {
   return EXIF_GROUPS.flatMap((group) =>
-    Object.entries(exif[group])
-      .filter(([id]) => !POINTER_TAGS[group].includes(Number(id)))
-      .map(([id, value]) => createEntry(group, Number(id), value)),
+    getTagChoices(group).map((choice) => {
+      const id = String(choice.id);
+      if (Object.prototype.hasOwnProperty.call(exif[group], id)) {
+        return createEntry(group, choice.id, exif[group][id]);
+      }
+      return createMissingEntry(group, choice.id);
+    }),
   );
+}
+
+export function isEntryModified(entry: ExifEntry): boolean {
+  return entry.originalText === undefined || entry.text !== entry.originalText;
 }
 
 export function buildUpdatedExif(
@@ -456,7 +480,7 @@ export function buildUpdatedExif(
 ): ExifObject {
   const updated = cloneExif(original);
   for (const entry of entries) {
-    if (!entry.isNew && entry.text === entry.originalText) {
+    if (!isEntryModified(entry)) {
       continue;
     }
     updated[entry.group][String(entry.id)] = parseExifValue(
@@ -471,7 +495,5 @@ export function buildUpdatedExif(
 }
 
 export function countModifiedEntries(entries: ExifEntry[]): number {
-  return entries.filter(
-    (entry) => entry.isNew || entry.text !== entry.originalText,
-  ).length;
+  return entries.filter(isEntryModified).length;
 }

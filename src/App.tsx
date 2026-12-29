@@ -1,15 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import {
-  EDITABLE_GROUPS,
   EXIF_GROUPS,
   GROUP_LABELS,
   buildUpdatedExif,
   countModifiedEntries,
-  createNewEntry,
-  defaultTextForTag,
   entriesFromExif,
-  entryKey,
-  getTagChoices,
+  isEntryModified,
   readExif,
   writeExif,
   type ExifEntry,
@@ -42,120 +38,13 @@ function outputFileName(fileName: string): string {
   return `${base}-exif${match[2]}`;
 }
 
-interface AddFieldFormProps {
-  entries: ExifEntry[];
-  onAdd: (entry: ExifEntry) => void;
-  onCancel: () => void;
-}
-
-function AddFieldForm({ entries, onAdd, onCancel }: AddFieldFormProps) {
-  const [group, setGroup] = useState<ExifGroup>('0th');
-  const [tagId, setTagId] = useState<number | null>(null);
-  const [texts, setTexts] = useState<Record<string, string>>({});
-
-  const choices = useMemo(
-    () =>
-      getTagChoices(group).filter(
-        (choice) =>
-          !entries.some(
-            (entry) => entry.group === group && entry.id === choice.id,
-          ),
-      ),
-    [entries, group],
-  );
-  const selectedChoice =
-    choices.find((choice) => choice.id === tagId) ?? choices[0];
-  const selectedKey = selectedChoice
-    ? entryKey(group, selectedChoice.id)
-    : '';
-  const text = selectedChoice
-    ? (texts[selectedKey] ??
-      defaultTextForTag(group, selectedChoice.id, selectedChoice.type))
-    : '';
-
-  return (
-    <form
-      className="add-panel"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!selectedChoice) {
-          return;
-        }
-        onAdd({ ...createNewEntry(group, selectedChoice.id), text });
-      }}
-    >
-      <div className="add-panel-heading">
-        <div>
-          <h3>Ajouter une métadonnée</h3>
-          <p>Choisissez une balise EXIF standard et sa valeur initiale.</p>
-        </div>
-        <button type="button" className="icon-button" onClick={onCancel} aria-label="Fermer">
-          ×
-        </button>
-      </div>
-      <div className="form-grid">
-        <label>
-          Groupe
-          <select
-            value={group}
-            onChange={(event) => {
-              setGroup(event.target.value as ExifGroup);
-              setTagId(null);
-            }}
-          >
-            {EDITABLE_GROUPS.map((item) => (
-              <option key={item} value={item}>
-                {GROUP_LABELS[item]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Champ
-          <select
-            value={selectedChoice?.id ?? ''}
-            onChange={(event) => setTagId(Number(event.target.value))}
-            disabled={choices.length === 0}
-          >
-            {choices.length === 0 && <option value="">Tous les champs sont présents</option>}
-            {choices.map((choice) => (
-              <option key={choice.id} value={choice.id}>
-                {choice.name} ({choice.type})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="wide-field">
-          Valeur initiale
-          <input
-            value={text}
-            onChange={(event) =>
-              setTexts((current) => ({ ...current, [selectedKey]: event.target.value }))
-            }
-            placeholder="Valeur de la métadonnée"
-            disabled={!selectedChoice}
-            spellCheck={false}
-          />
-        </label>
-      </div>
-      <div className="form-actions">
-        <button type="button" className="button secondary" onClick={onCancel}>
-          Annuler
-        </button>
-        <button type="submit" className="button primary" disabled={!selectedChoice}>
-          Ajouter le champ
-        </button>
-      </div>
-    </form>
-  );
-}
-
 interface MetadataTableProps {
   entries: ExifEntry[];
   onChange: (key: string, text: string) => void;
+  onRequestAdd: (key: string) => void;
 }
 
-function MetadataTable({ entries, onChange }: MetadataTableProps) {
+function MetadataTable({ entries, onChange, onRequestAdd }: MetadataTableProps) {
   return (
     <div className="table-wrapper">
       <table>
@@ -167,7 +56,7 @@ function MetadataTable({ entries, onChange }: MetadataTableProps) {
         </thead>
         <tbody>
           {entries.map((entry) => {
-            const modified = entry.isNew || entry.text !== entry.originalText;
+            const modified = isEntryModified(entry);
             return (
               <tr key={entry.key} className={modified ? 'modified-row' : undefined}>
                 <td>
@@ -177,17 +66,32 @@ function MetadataTable({ entries, onChange }: MetadataTableProps) {
                   </div>
                   <div className="tag-meta">
                     ID {entry.id} · {entry.type}
-                    {entry.isNew ? ' · nouveau' : ''}
+                    {entry.isNew
+                      ? modified
+                        ? ' · sera ajouté'
+                        : ' · absent du fichier'
+                      : ''}
                   </div>
                 </td>
                 <td>
-                  <input
-                    aria-label={entry.name}
-                    className={entry.type === 'Undefined' ? 'mono' : undefined}
-                    value={entry.text}
-                    onChange={(event) => onChange(entry.key, event.target.value)}
-                    spellCheck={false}
-                  />
+                  <div className="value-editor">
+                    <input
+                      aria-label={entry.name}
+                      className={entry.type === 'Undefined' ? 'mono' : undefined}
+                      value={entry.text}
+                      onChange={(event) => onChange(entry.key, event.target.value)}
+                      spellCheck={false}
+                    />
+                    {entry.isNew && !modified && (
+                      <button
+                        type="button"
+                        className="button secondary small-button"
+                        onClick={() => onRequestAdd(entry.key)}
+                      >
+                        Ajouter
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             );
@@ -207,12 +111,12 @@ export default function App() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<GroupFilter>('all');
-  const [showAdd, setShowAdd] = useState(false);
   const [isReading, setIsReading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
   const modifiedCount = countModifiedEntries(entries);
+  const presentCount = entries.filter((entry) => !entry.isNew).length;
 
   const filteredEntries = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('fr');
@@ -259,7 +163,6 @@ export default function App() {
       setPreviewUrl(URL.createObjectURL(file));
       setSearch('');
       setGroupFilter('all');
-      setShowAdd(false);
     } catch (cause) {
       setError(`Impossible de lire ce JPEG : ${errorMessage(cause)}`);
     } finally {
@@ -274,21 +177,20 @@ export default function App() {
     setSuccess('');
   }
 
-  function resetEntries() {
-    if (originalExif) {
-      setEntries(entriesFromExif(originalExif));
-    }
+  function requestAddEntry(key: string) {
+    setEntries((current) =>
+      current.map((entry) =>
+        entry.key === key ? { ...entry, originalText: undefined } : entry,
+      ),
+    );
     setError('');
     setSuccess('');
   }
 
-  function addEntry(entry: ExifEntry) {
-    if (entries.some((item) => item.key === entry.key)) {
-      setError('Ce champ existe déjà dans le fichier.');
-      return;
+  function resetEntries() {
+    if (originalExif) {
+      setEntries(entriesFromExif(originalExif));
     }
-    setEntries((current) => [...current, entry]);
-    setShowAdd(false);
     setError('');
     setSuccess('');
   }
@@ -397,7 +299,7 @@ export default function App() {
             <article>
               <span className="feature-icon">⌕</span>
               <h2>Visualisez tout</h2>
-              <p>Image, appareil photo, GPS, interopérabilité et vignette dans une vue claire.</p>
+              <p>Toutes les balises EXIF standard sont affichées, même les champs absents.</p>
             </article>
             <article>
               <span className="feature-icon">✎</span>
@@ -420,12 +322,9 @@ export default function App() {
                 <p className="eyebrow">Photo ouverte</p>
                 <h2>{fileName}</h2>
                 <p>
-                  {formatFileSize(originalBytes.length)} · {entries.length} champ{entries.length > 1 ? 's' : ''} EXIF
+                  {formatFileSize(originalBytes.length)} · {presentCount} EXIF existants · {entries.length} champs standard affichés
                 </p>
                 <div className="file-actions">
-                  <button className="button secondary" onClick={() => setShowAdd((value) => !value)}>
-                    {showAdd ? 'Fermer' : 'Ajouter un champ'}
-                  </button>
                   <button className="button secondary" onClick={resetEntries} disabled={modifiedCount === 0}>
                     Réinitialiser
                   </button>
@@ -442,8 +341,11 @@ export default function App() {
               </div>
             </section>
 
-            {showAdd && (
-              <AddFieldForm entries={entries} onAdd={addEntry} onCancel={() => setShowAdd(false)} />
+            {presentCount === 0 && (
+              <div className="alert info">
+                Cette photo ne contient aucun EXIF standard reconnu. Tous les champs sont affichés :
+                modifiez une valeur ou cliquez sur <strong>Ajouter</strong> pour l’insérer dans le JPEG.
+              </div>
             )}
 
             <section className="toolbar" aria-label="Filtres des métadonnées">
@@ -472,17 +374,7 @@ export default function App() {
               </span>
             </section>
 
-            {entries.length === 0 && (
-              <section className="empty-state">
-                <h2>Aucune métadonnée EXIF standard</h2>
-                <p>Cette photo ne contient pas de balises EXIF reconnues. Ajoutez un champ pour commencer.</p>
-                <button className="button primary" onClick={() => setShowAdd(true)}>
-                  Ajouter une métadonnée
-                </button>
-              </section>
-            )}
-
-            {entries.length > 0 && sections.length === 0 && (
+            {sections.length === 0 && (
               <section className="empty-state">
                 <h2>Aucun résultat</h2>
                 <p>Essayez une autre recherche ou un autre groupe.</p>
@@ -493,9 +385,15 @@ export default function App() {
               <section className="metadata-section" key={section.group}>
                 <div className="section-header">
                   <h2>{GROUP_LABELS[section.group]}</h2>
-                  <span>{section.entries.length} champ{section.entries.length > 1 ? 's' : ''}</span>
+                  <span>
+                    {section.entries.filter((entry) => !entry.isNew).length} présents · {section.entries.length} champs
+                  </span>
                 </div>
-                <MetadataTable entries={section.entries} onChange={updateEntry} />
+                <MetadataTable
+                  entries={section.entries}
+                  onChange={updateEntry}
+                  onRequestAdd={requestAddEntry}
+                />
               </section>
             ))}
           </>

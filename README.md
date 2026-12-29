@@ -4,9 +4,9 @@ Application web React/TypeScript pour consulter et modifier les métadonnées EX
 
 ## Fonctionnalités
 
-- Lecture des balises EXIF standard dans les groupes Image, Appareil photo, GPS, Interopérabilité et Vignette.
+- Affichage de toutes les balises EXIF standard reconnues dans les groupes Image, Appareil photo, GPS, Interopérabilité et Vignette.
+- Champs absents clairement marqués, avec ajout individuel sans écrire les autres balises dans le JPEG.
 - Édition typée des textes, nombres, fractions, coordonnées GPS et valeurs binaires.
-- Ajout de nouvelles balises standard aux photos qui n’en contiennent pas.
 - Recherche et filtrage par groupe.
 - Téléchargement d’un nouveau JPEG avec les EXIF réinsertés dans le fichier.
 - Traitement entièrement local dans le navigateur : aucune photo n’est envoyée à un serveur.
@@ -21,7 +21,7 @@ Les tests vérifient cette propriété en comparant le JPEG avant et après supp
 
 1. Lancez l’application avec `npm run dev`.
 2. Sélectionnez ou déposez une photo `.jpg` ou `.jpeg`.
-3. Modifiez les valeurs souhaitées et ajoutez des champs si nécessaire.
+3. Modifiez les valeurs souhaitées. Pour un champ marqué **absent du fichier**, cliquez sur **Ajouter** ou modifiez directement sa valeur.
 4. Cliquez sur **Enregistrer le JPEG** pour télécharger la photo avec les EXIF mis à jour.
 
 Le fichier téléchargé peut remplacer la photo d’origine si vous souhaitez mettre à jour son fichier.
